@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CATEGORIES, SEASONS, REGIONS } from '../data/metadata';
 import { getPhrasebookForCountry } from '../data/phrasebookData';
 import { getOptimizedImageUrl } from '../data/curatedPhotoResolver';
-import { getCloudConfig, uploadPhotoToSupabase, deletePhotoFromSupabase } from '../services/cloudSyncService';
 import MobileSection from './MobileSection';
 import ClimateTable from './ClimateTable';
 import {
@@ -261,21 +260,12 @@ export default function PlaceDetailPanel({
 
       let finalPhotoUrl = compressedDataUrl;
       // 2. Signed in: the photo goes to the user's private cloud folder (a quota applies).
-      // Old shared-passphrase sync: the old public bucket, as before.
       if (getAccount()) {
         try {
           finalPhotoUrl = await uploadPrivatePhoto(compressedDataUrl, place.id);
         } catch (err) {
           setPhotoError(err.message || 'Fotoğraf buluta yüklenemedi.');
           return;
-        }
-      } else {
-        const cloudConfig = getCloudConfig();
-        if (cloudConfig && cloudConfig.supabaseUrl && cloudConfig.supabaseKey) {
-          const cloudUrl = await uploadPhotoToSupabase(compressedDataUrl, place.id, cloudConfig);
-          if (cloudUrl) {
-            finalPhotoUrl = cloudUrl;
-          }
         }
       }
 
@@ -293,7 +283,6 @@ export default function PlaceDetailPanel({
 
   const handleRemoveUserPhoto = (idx) => {
     if (isPrivatePhoto(userPhotos[idx])) deletePrivatePhoto(userPhotos[idx]);
-    else deletePhotoFromSupabase(userPhotos[idx], getCloudConfig());
     const updated = userPhotos.filter((_, i) => i !== idx);
     setUserPhotos(updated);
     onUpdateNotes(place.id, { userPhotos: updated });

@@ -2,7 +2,7 @@
 // Service Worker for GezginOgi - Robust Offline PWA Support
 // Automatically precaches all compiled JS chunks, CSS, fonts, and data for seamless offline usage.
 
-const CACHE_NAME = 'gezginogi-build-mxyxvhd5';
+const CACHE_NAME = 'gezginogi-build-mxz4n3ho';
 
 // Map tiles the user has looked at are kept in their own cache, which survives new builds,
 // so recently viewed areas still show a map offline
@@ -19,32 +19,31 @@ const PRECACHE_URLS = [
   "./logo-mark.png",
   "./manifest.json",
   "./data/places.json",
-  "./assets/AccountModal-MVwdEHem.js",
-  "./assets/BorderCrossingsModal-q-JofhCD.js",
-  "./assets/CloudSyncModal-DyrCqv4o.js",
-  "./assets/cloudSyncService-DspjhO7I.js",
-  "./assets/CountryIntelModal-DOIXPCrh.js",
-  "./assets/CurrencyBudgetModal-DuaJk1vW.js",
-  "./assets/EmergencyConsulateModal-nOWv26Ud.js",
-  "./assets/icons-vendor-DDNTjB3_.js",
-  "./assets/index-BSsa3dvu.js",
-  "./assets/index-LTtEN6nL.css",
-  "./assets/ItineraryModal-Bvn_UGY9.js",
+  "./assets/AccountModal-fN_lTFvJ.js",
+  "./assets/BorderCrossingsModal-DsU2n5Qd.js",
+  "./assets/cloudSyncService-Bf3t10zw.js",
+  "./assets/CountryIntelModal-CKqi15ky.js",
+  "./assets/CurrencyBudgetModal-Bs4eG488.js",
+  "./assets/EmergencyConsulateModal-D85RihYN.js",
+  "./assets/icons-vendor-DUo9hzim.js",
+  "./assets/index-DN2trYFV.js",
+  "./assets/index-zojSmItD.css",
+  "./assets/ItineraryModal-Cp9q-wdz.js",
   "./assets/leaflet-vendor-CcXJxNtP.css",
   "./assets/leaflet-vendor-Cm6fLGRE.js",
-  "./assets/NearbyRadarModal-CRE3KaNx.js",
-  "./assets/PackingChecklistModal-BeCZnbcn.js",
-  "./assets/PassportModal-BAyBicn7.js",
+  "./assets/NearbyRadarModal-o3Xzopfx.js",
+  "./assets/PackingChecklistModal-j0AHQpvE.js",
+  "./assets/PassportModal-DYPfbrmJ.js",
   "./assets/photoStore-Cy4nVGNv.js",
-  "./assets/PlaceFormModal-SZ4pz1vU.js",
+  "./assets/PlaceFormModal-r4BK3Uql.js",
   "./assets/rolldown-runtime-XKyaHtl9.js",
-  "./assets/RouteSimulatorModal-DFWQXSm_.js",
-  "./assets/ScratchMapModal-Bbzwq443.js",
-  "./assets/SearchableLocationModal-C4lIOF6y.js",
-  "./assets/SeasonalCalendarModal-DhcXVQOZ.js",
-  "./assets/TodayModal-BOJRNTZS.js",
-  "./assets/TravelSoundtrackModal-BH5iSoy2.js",
-  "./assets/YearCardModal-CbYOlbXS.js"
+  "./assets/RouteSimulatorModal-jOihIDG5.js",
+  "./assets/ScratchMapModal-Dez-RXks.js",
+  "./assets/SearchableLocationModal-DnN-WEo6.js",
+  "./assets/SeasonalCalendarModal-oRjI_hfE.js",
+  "./assets/TodayModal-C9sXz-wK.js",
+  "./assets/TravelSoundtrackModal-CgYMceaa.js",
+  "./assets/YearCardModal-Coz8YOG6.js"
 ];
 
 self.addEventListener('install', (event) => {

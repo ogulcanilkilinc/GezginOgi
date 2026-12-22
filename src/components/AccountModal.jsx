@@ -25,7 +25,7 @@ function SuggestionSummary({ s }) {
   return <span>Düzeltme ({s.place_id}): {fields.join(', ')}</span>;
 }
 
-export default function AccountModal({ isOpen, onClose, places, onUpdatePlaces, syncStatus, syncMessage, onOpenLegacy }) {
+export default function AccountModal({ isOpen, onClose, places, onUpdatePlaces, syncStatus, syncMessage }) {
   const account = getAccount();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -191,11 +191,6 @@ export default function AccountModal({ isOpen, onClose, places, onUpdatePlaces, 
               >
                 <span className="font-bold">G</span> Google ile devam et
               </button>
-              {onOpenLegacy && (
-                <button onClick={onOpenLegacy} className="text-[11px] text-slate-500 underline">
-                  Eski parola eşlemesini kullan (gelişmiş)
-                </button>
-              )}
             </>
           ) : (
             <>

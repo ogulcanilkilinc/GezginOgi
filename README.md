@@ -29,7 +29,7 @@
 - **Cihazlar Arası Canlı Eşleme:** Telefon ve bilgisayar arasında "Gittiklerim", puanlar, favoriler ve kişisel gezi günlüğü notları eşzamanlanır.
 - **Fotoğraf Optimizasyonu:** Telefondan yüklenen 8–15 MB fotoğraflar istemci tarafında `<canvas>` ile anında maks. 1200px JPEG kalitesine (~120 KB) sıkıştırılır; yerel hafıza dolum koruması mevcuttur.
 - **Supabase Storage Desteği:** İsteğe bağlı Supabase bağlantısı ile kullanıcı fotoğrafları doğrudan bulut depolama alanına yüklenir.
-- **Row-Level Security (RLS) & PIN Koruması:** Özel `x-sync-pass` parolasıyla veritabanı doğrudan korunur.
+- **Row-Level Security (RLS):** E-posta ya da Google ile giriş; her kullanıcı yalnızca kendi verisine erişir.
 
 ### 5. 🎒 Gezgin Alet Çantası (Araçlar)
 - **Balkan Sınır Kapıları & Vinyet Rehberi:** Canlı kapı yoğunlukları, taktikler ve otoyol pulu bilgileri.
@@ -90,7 +90,7 @@ gezi-haritam/
 │   ├── components/              # Modallar, paneller, harita ve filtre bileşenleri
 │   │   ├── PlaceDetailPanel.jsx # Katlanabilir akordiyonlu detay paneli & fotoğraf yükleme
 │   │   ├── TravelMap.jsx        # Leaflet harita entegrasyonu ve marker filtreleme
-│   │   ├── CloudSyncModal.jsx   # Supabase PIN ve SQL şema paneli
+│   │   ├── AccountModal.jsx     # Giriş, bulut eşleme ve öneri onayı
 │   │   └── ...                  # Sınır kapıları, ses çalar, radar, pasaport modalları
 │   ├── data/
 │   │   ├── metadata.js          # Kategoriler, mevsimler ve bölgeler

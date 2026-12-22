@@ -35,7 +35,6 @@ const NearbyRadarModal = lazy(() => import('./components/NearbyRadarModal'));
 const ScratchMapModal = lazy(() => import('./components/ScratchMapModal'));
 const EmergencyConsulateModal = lazy(() => import('./components/EmergencyConsulateModal'));
 const SeasonalCalendarModal = lazy(() => import('./components/SeasonalCalendarModal'));
-const CloudSyncModal = lazy(() => import('./components/CloudSyncModal'));
 const AccountModal = lazy(() => import('./components/AccountModal'));
 const CountryIntelModal = lazy(() => import('./components/CountryIntelModal'));
 
@@ -63,7 +62,6 @@ import {
   SlidersHorizontal,
   Cloud,
   Lock,
-  Unlock,
   ShieldCheck,
   WifiOff
 } from 'lucide-react';
@@ -373,24 +371,7 @@ export default function App() {
   const [isEmergencyOpen, setIsEmergencyOpen] = useState(false);
   const [isSeasonalCalendarOpen, setIsSeasonalCalendarOpen] = useState(false);
   const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false); // opens the account window
-  const [isLegacySyncOpen, setIsLegacySyncOpen] = useState(false); // old shared-passphrase sync window
   const communityRef = useRef([]); // approved suggestions, merged into the guide on every data load
-
-  // Admin & Editing State: Starts as read-only visitor mode by default
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminPin, setAdminPin] = useState(() => {
-    return localStorage.getItem('kesif_atlasim_admin_pass') || '';
-  });
-
-  const handleSetAdminPin = (pass, adminStatus) => {
-    setAdminPin(pass || '');
-    setIsAdmin(adminStatus);
-    if (pass) {
-      localStorage.setItem('kesif_atlasim_admin_pass', pass);
-    } else {
-      localStorage.removeItem('kesif_atlasim_admin_pass');
-    }
-  };
 
   const [isToolsDropdownOpen, setIsToolsDropdownOpen] = useState(false);
   // Where the header button sits, so the desktop menu opens right under it (null: phone bottom sheet)
@@ -1087,17 +1068,13 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
               </button>
             </div>
 
-            {/* Admin Status / Cloud Sync Button */}
+            {/* Account Button */}
             <button
               onClick={() => setIsCloudSyncOpen(true)}
-              className={`p-2 rounded-xl border transition shadow-xs ${
-                isAdmin
-                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-slate-200'
-              }`}
-              title={isAdmin ? 'Yönetici Oturumu Açık (Bulut Eşleme & Yetki)' : 'Giriş Yap & Bulut Eşleme'}
+              className="p-2 rounded-xl border transition shadow-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-slate-200"
+              title="Giriş Yap & Bulut Eşleme"
             >
-              {isAdmin ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+              <Lock className="w-4 h-4" />
             </button>
 
             {/* Add New Place Button */}
@@ -1117,15 +1094,11 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
           <div className="lg:hidden flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => setIsCloudSyncOpen(true)}
-              aria-label={isAdmin ? 'Yönetici açık, bulut eşleme' : 'Giriş yap ve bulut eşleme'}
-              className={`relative p-2 rounded-xl border transition ${
-                isAdmin
-                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                  : 'text-slate-500 border-slate-200'
-              }`}
-              title={isAdmin ? 'Yönetici Açık' : 'Giriş Yap'}
+              aria-label="Giriş yap ve bulut eşleme"
+              className="relative p-2 rounded-xl border transition text-slate-500 border-slate-200"
+              title="Giriş Yap"
             >
-              {isAdmin ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+              <Lock className="w-4 h-4" />
               <span className="absolute -top-0.5 -right-0.5"><SyncDot status={autoSync.status} message={autoSync.message} /></span>
             </button>
           </div>
@@ -2553,29 +2526,6 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
         onUpdatePlaces={(updatedPlaces) => setPlaces(updatedPlaces)}
         syncStatus={autoSync.status}
         syncMessage={autoSync.message}
-        onOpenLegacy={() => {
-          setIsCloudSyncOpen(false);
-          setIsLegacySyncOpen(true);
-        }}
-      />
-
-      {/* ================= OLD SHARED-PASSPHRASE SYNC & PIN MODAL ================= */}
-      <CloudSyncModal
-        isOpen={isLegacySyncOpen}
-        onClose={() => {
-          setIsLegacySyncOpen(false);
-          if (!shareView) {
-            autoSync.syncNow();
-            tripSync.syncNow();
-          }
-        }}
-        places={places}
-        onUpdatePlaces={(updatedPlaces) => {
-          setPlaces(updatedPlaces);
-        }}
-        isAdmin={isAdmin}
-        adminPin={adminPin}
-        onSetAdminPin={handleSetAdminPin}
       />
 
       {/* ================= COUNTRY PRACTICAL INTEL MODAL ================= */}
