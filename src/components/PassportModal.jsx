@@ -36,7 +36,7 @@ function trPossessive(num) {
   return tens[Number(digits.slice(-2, -1) || 0)];
 }
 
-export default function PassportModal({ isOpen, onClose, places, onSelectPlace }) {
+export default function PassportModal({ isOpen, onClose, places, onSelectPlace, tasted = {} }) {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | '81_provinces' | 'countries' | 'log'
   const [selectedRegionFilter, setSelectedRegionFilter] = useState('all');
   const [selectedProvinceModal, setSelectedProvinceModal] = useState(null);
@@ -293,6 +293,19 @@ export default function PassportModal({ isOpen, onClose, places, onSelectPlace }
         {/* Tab Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-slate-50/40">
           {/* TAB 1: OVERVIEW */}
+          {activeTab === 'overview' && Object.keys(tasted).length > 0 && (
+            <div className="mb-4 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+              <h3 className="text-sm font-bold text-orange-900 mb-2">🍽️ Tattıklarım ({Object.keys(tasted).length})</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(tasted).map(([k, d]) => (
+                  <span key={k} className="px-2.5 py-1 rounded-full bg-white border border-orange-200 text-[11px] text-orange-900">
+                    {d.name}{d.city ? ` · ${d.city}` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Top Hero KPI Cards */}

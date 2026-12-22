@@ -3,7 +3,7 @@
 // so the file stays small and a restore never overwrites newer guide content.
 const FORMAT = 'gezginogi-yedek';
 
-export function buildBackup(places, trip) {
+export function buildBackup(places, trip, tasted) {
   const state = {};
   const custom = [];
   places.forEach((p) => {
@@ -23,7 +23,7 @@ export function buildBackup(places, trip) {
       };
     }
   });
-  return { format: FORMAT, version: 2, date: new Date().toISOString(), state, custom, trip: trip || null };
+  return { format: FORMAT, version: 2, date: new Date().toISOString(), state, custom, trip: trip || null, tasted: tasted || null };
 }
 
 export function downloadBackup(backup) {

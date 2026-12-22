@@ -10,6 +10,9 @@ import { consumeAuthRedirect } from './services/account';
 import { fetchCommunity, applyCommunity } from './services/suggestions';
 import { buildBackup, downloadBackup, parseBackup, summarizeBackup, applyBackup } from './services/backup';
 import { useDocSync } from './services/useDocSync';
+import { readTasted, writeTasted, toggleTasted, mergeTasted } from './services/tasted';
+import { useSharedTrip } from './services/useSharedTrip';
+import { splitDoc, tripDayToday, planDayCount } from './services/trips';
 import { getSearchIndex, matchesSearch, matchesSearchKey } from './services/searchUtils';
 import { createShareLink, readShareFromHash, leaveShareView } from './services/shareLink';
 import { routeKm, formatKm, ROAD_FACTOR } from './services/geo';
@@ -23,6 +26,8 @@ const SearchableLocationModal = lazy(() => import('./components/SearchableLocati
 const PackingChecklistModal = lazy(() => import('./components/PackingChecklistModal'));
 const CurrencyBudgetModal = lazy(() => import('./components/CurrencyBudgetModal'));
 const ItineraryModal = lazy(() => import('./components/ItineraryModal'));
+const TodayModal = lazy(() => import('./components/TodayModal'));
+const YearCardModal = lazy(() => import('./components/YearCardModal'));
 const BorderCrossingsModal = lazy(() => import('./components/BorderCrossingsModal'));
 const TravelSoundtrackModal = lazy(() => import('./components/TravelSoundtrackModal'));
 const RouteSimulatorModal = lazy(() => import('./components/RouteSimulatorModal'));
@@ -331,10 +336,11 @@ export default function App() {
   // Numbered Trip Route Planner Basket
   const [tripPlanIds, setTripPlanIds] = useState(() => readStoredTrip().ids);
   // Trip details: day per stop, trip name and start date (saved with the route)
-  const [tripMeta, setTripMeta] = useState(() => {
-    const { days, name, startDate } = readStoredTrip();
-    return { days: days || {}, name: name || '', startDate: startDate || '' };
-  });
+  const [tripMeta, setTripMeta] = useState(() => splitDoc(readStoredTrip()).meta);
+  const setTrip = ({ ids, meta }) => {
+    setTripPlanIds(ids);
+    setTripMeta(meta);
+  };
   const tripDoc = useMemo(() => ({ ids: tripPlanIds, ...tripMeta }), [tripPlanIds, tripMeta]);
   useEffect(() => {
     try {
@@ -350,6 +356,13 @@ export default function App() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isPassportOpen, setIsPassportOpen] = useState(false);
   const [isItineraryOpen, setIsItineraryOpen] = useState(false);
+  const [isTodayOpen, setIsTodayOpen] = useState(false);
+  const [isYearCardOpen, setIsYearCardOpen] = useState(false);
+  const [showMoreTools, setShowMoreTools] = useState(false);
+  const activeTrip = { ...tripMeta, ids: tripPlanIds };
+  // Today falls inside the open plan's dates: the app offers the road view up front
+  const todayNumber = tripDayToday(tripMeta.startDate);
+  const isTripToday = tripPlanIds.length > 0 && todayNumber >= 1 && todayNumber <= planDayCount(activeTrip);
   const [isPackingOpen, setIsPackingOpen] = useState(false);
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [isBorderOpen, setIsBorderOpen] = useState(false);
@@ -446,13 +459,33 @@ export default function App() {
   const tripSync = useDocSync({
     id: 'trip',
     value: tripDoc,
-    setValue: (t) => {
-      setTripPlanIds(Array.isArray(t?.ids) ? t.ids : []);
-      setTripMeta({ days: t?.days || {}, name: t?.name || '', startDate: t?.startDate || '' });
-    },
-    isEmpty: (t) => t.ids.length === 0 && !t.name && !t.startDate,
+    setValue: (t) => setTrip(splitDoc(t)),
+    isEmpty: (t) => t.ids.length === 0 && !t.name && !t.startDate && !(t.others || []).length,
     disabled: !!shareView
   });
+
+  // A plan shared with friends is also kept in step with its server copy
+  const sharedStatus = useSharedTrip({
+    plan: activeTrip,
+    places,
+    disabled: !!shareView,
+    applyRemote: (shareId, data) => {
+      setTripMeta((m) => (m.shared?.id !== shareId ? m : { ...m, name: data.name, startDate: data.startDate, days: data.days }));
+      setTripPlanIds((ids) => [...data.ids, ...ids.filter((id) => places.find((p) => p.id === id)?.isCustom)]);
+    }
+  });
+
+  // Famous dishes tried, synced like the trip plan
+  const [tasted, setTasted] = useState(readTasted);
+  useEffect(() => writeTasted(tasted), [tasted]);
+  useDocSync({
+    id: 'tasted',
+    value: tasted,
+    setValue: (t) => setTasted(t && t.items ? t : { items: {} }),
+    isEmpty: (t) => !Object.keys(t.items).length,
+    disabled: !!shareView
+  });
+  const handleToggleTasted = (name, city) => setTasted((t) => toggleTasted(t, name, city));
 
   const handleShareMap = async () => {
     try {
@@ -743,7 +776,7 @@ export default function App() {
 
   // Full backup of what the user added (visits, notes, own photos, own places, trip plan)
   const handleBackupDownload = () => {
-    downloadBackup(buildBackup(places, tripDoc));
+    downloadBackup(buildBackup(places, tripDoc, tasted));
   };
 
   const handleBackupRestore = (e) => {
@@ -762,9 +795,9 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
         );
         if (!ok) return;
         setPlaces((prev) => applyBackup(prev, b));
-        if (b.trip && Array.isArray(b.trip.ids) && b.trip.ids.length) {
-          setTripPlanIds(b.trip.ids);
-          setTripMeta({ days: b.trip.days || {}, name: b.trip.name || '', startDate: b.trip.startDate || '' });
+        if (b.tasted?.items) setTasted((t) => mergeTasted(t, b.tasted));
+        if (b.trip && Array.isArray(b.trip.ids) && (b.trip.ids.length || (b.trip.others || []).length)) {
+          setTrip(splitDoc(b.trip));
         }
         alert('Yedek geri yüklendi.');
       } catch (err) {
@@ -1098,6 +1131,15 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
           </div>
         </div>
       </header>
+
+      {isTripToday && !shareView && (
+        <button
+          onClick={() => setIsTodayOpen(true)}
+          className="w-full bg-amber-500 text-slate-950 text-xs font-bold py-2 px-4"
+        >
+          📍 Gezidesin: bugünün duraklarını aç ({todayNumber}. gün)
+        </button>
+      )}
 
       {/* ================= FILTER & PROGRESS BAR ================= */}
       <section className="bg-white/80 backdrop-blur-md border-b border-slate-200/90 px-4 lg:px-6 py-2 space-y-2">
@@ -1781,6 +1823,8 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
                   <PlaceDetailPanel
                     place={selectedPlace}
                     cityDishes={cityDishes[selectedPlace.city] || []}
+                    tasted={tasted.items}
+                    onToggleTasted={handleToggleTasted}
                     onClose={() => setSelectedPlaceId(null)}
                     onToggleVisited={handleToggleVisited}
                     onToggleFavorite={handleToggleFavorite}
@@ -1808,6 +1852,8 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
               <PlaceDetailPanel
                 place={selectedPlace}
                 cityDishes={cityDishes[selectedPlace.city] || []}
+                tasted={tasted.items}
+                onToggleTasted={handleToggleTasted}
                 onClose={() => {
                   setIsMobileDetailOpen(false);
                   setSelectedPlaceId(null);
@@ -2154,6 +2200,8 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
                 <PlaceDetailPanel
                   place={selectedPlace}
                   cityDishes={cityDishes[selectedPlace.city] || []}
+                  tasted={tasted.items}
+                  onToggleTasted={handleToggleTasted}
                   onClose={() => setSelectedPlaceId(null)}
                   onToggleVisited={handleToggleVisited}
                   onToggleFavorite={handleToggleFavorite}
@@ -2198,6 +2246,7 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
         onClose={() => setIsPassportOpen(false)}
         places={places}
         onSelectPlace={handleSelectPlace}
+        tasted={tasted.items}
       />
 
       {/* ================= SEARCHABLE COUNTRY & CITY MODAL ================= */}
@@ -2220,9 +2269,25 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
         onSetTripPlanIds={setTripPlanIds}
         tripMeta={tripMeta}
         onSetTripMeta={setTripMeta}
+        onSetTrip={setTrip}
+        sharedStatus={sharedStatus}
+        onOpenAccount={() => { setIsItineraryOpen(false); setIsCloudSyncOpen(true); }}
         onOpenBudget={() => setIsBudgetOpen(true)}
         onOpenPacking={() => setIsPackingOpen(true)}
+        onOpenToday={() => { setIsItineraryOpen(false); setIsTodayOpen(true); }}
       />
+
+      <TodayModal
+        isOpen={isTodayOpen}
+        onClose={() => setIsTodayOpen(false)}
+        plan={activeTrip}
+        places={places}
+        onToggleVisited={handleToggleVisited}
+        onSelectPlace={handleSelectPlace}
+        onOpenPlanner={() => { setIsTodayOpen(false); setIsItineraryOpen(true); }}
+      />
+
+      <YearCardModal isOpen={isYearCardOpen} onClose={() => setIsYearCardOpen(false)} places={places} tasted={tasted.items} />
 
       {/* Traveler tools menu: rendered at the root so the phone bottom bar can open it too */}
       <input ref={backupInputRef} type="file" accept=".json,application/json" onChange={handleBackupRestore} className="hidden" />
@@ -2237,6 +2302,61 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
               className={`fixed max-h-[75vh] overflow-y-auto ${toolsAnchor ? "w-72" : "bottom-16 left-4 right-4"} bg-white border border-slate-300 rounded-2xl shadow-2xl p-2.5 z-[550] animate-fadeIn space-y-1 text-slate-800`}
               onClick={() => setIsToolsDropdownOpen(false)}
             >
+            <button
+              onClick={() => setIsTodayOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">🧭</span>
+              <div>
+                <strong className="block text-slate-900">Bugün (gezi modu)</strong>
+                <span className="text-[10px] text-slate-500">Günün durakları, yol tarifi, tek dokunuşla “gittim”</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setIsItineraryOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">🧳</span>
+              <div>
+                <strong className="block text-slate-900">Gezi planlarım</strong>
+                <span className="text-[10px] text-slate-500">Planlar, temalı rotalar, arkadaşla ortak gezi</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setIsNearbyRadarOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">📍</span>
+              <div>
+                <strong className="block text-slate-900">Bana En Yakın Noktalar (GPS)</strong>
+                <span className="text-[10px] text-slate-500">Bulunduğun yere göre canlı mesafe & pusula</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setIsSeasonalCalendarOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">🗓️</span>
+              <div>
+                <strong className="block text-slate-900">Bu Ay Nereye Gitsem? (12 Ay)</strong>
+                <span className="text-[10px] text-slate-500">Mevsimsel hava durumu ve ideal kaçış rotaları</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setIsYearCardOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">✨</span>
+              <div>
+                <strong className="block text-slate-900">Yıl özeti kartı</strong>
+                <span className="text-[10px] text-slate-500">Yılın gezilerini görsel olarak paylaş</span>
+              </div>
+            </button>
+
             <button
               onClick={handleShareMap}
               className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
@@ -2254,11 +2374,32 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
             >
               <span className="text-base">☁️</span>
               <div>
-                <strong className="block text-slate-900">Bulut Senkronizasyon & PIN</strong>
+                <strong className="block text-slate-900">Hesabım & eşitleme</strong>
                 <span className="text-[10px] text-slate-500">Telefon ve bilgisayarı canlı eşitle</span>
               </div>
             </button>
 
+            <button
+              onClick={() => setIsEmergencyOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-rose-50 text-rose-700 flex items-center gap-2.5 transition border-t border-slate-100 pt-2"
+            >
+              <span className="text-base">🚨</span>
+              <div>
+                <strong className="block text-rose-800">Acil Durum & T.C. Konsolosluk</strong>
+                <span className="text-[10px] text-slate-500">7/24 nöbetçi hatlar, polis, pasaport kaybı</span>
+              </div>
+            </button>
+
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowMoreTools((v) => !v); }}
+              aria-expanded={showMoreTools}
+              className="w-full text-left p-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 border-t border-slate-100"
+            >
+              {showMoreTools ? '▾' : '▸'} Diğer araçlar
+            </button>
+
+            {showMoreTools && (
+            <>
             <button
               onClick={handleBackupDownload}
               className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
@@ -2282,17 +2423,6 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
             </button>
 
             <button
-              onClick={() => setIsSeasonalCalendarOpen(true)}
-              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
-            >
-              <span className="text-base">🗓️</span>
-              <div>
-                <strong className="block text-slate-900">Bu Ay Nereye Gitsem? (12 Ay)</strong>
-                <span className="text-[10px] text-slate-500">Mevsimsel hava durumu ve ideal kaçış rotaları</span>
-              </div>
-            </button>
-
-            <button
               onClick={() => setIsBorderOpen(true)}
               className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
             >
@@ -2300,39 +2430,6 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
               <div>
                 <strong className="block text-slate-900">Balkan Sınır Kapıları & Vinyet</strong>
                 <span className="text-[10px] text-slate-500">Canlı süreler, taktikler, otoyol pulları</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => setIsSoundtrackOpen(true)}
-              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
-            >
-              <span className="text-base">🎵</span>
-              <div>
-                <strong className="block text-slate-900">Yolun Şarkıları & Ambiyans</strong>
-                <span className="text-[10px] text-slate-500">Sevdalinka, Akdeniz ezgileri, canlı yağmur</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => setIsSimulatorOpen(true)}
-              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
-            >
-              <span className="text-base">🗺️</span>
-              <div>
-                <strong className="block text-slate-900">İnteraktif Rota Simülatörü</strong>
-                <span className="text-[10px] text-slate-500">Duraklar arası canlı yol animasyonu & km</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => setIsNearbyRadarOpen(true)}
-              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
-            >
-              <span className="text-base">📍</span>
-              <div>
-                <strong className="block text-slate-900">Bana En Yakın Noktalar (GPS)</strong>
-                <span className="text-[10px] text-slate-500">Bulunduğun yere göre canlı mesafe & pusula</span>
               </div>
             </button>
 
@@ -2348,15 +2445,28 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
             </button>
 
             <button
-              onClick={() => setIsEmergencyOpen(true)}
-              className="w-full text-left p-2 rounded-xl text-xs hover:bg-rose-50 text-rose-700 flex items-center gap-2.5 transition border-t border-slate-100 pt-2"
+              onClick={() => setIsSimulatorOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
             >
-              <span className="text-base">🚨</span>
+              <span className="text-base">🗺️</span>
               <div>
-                <strong className="block text-rose-800">Acil Durum & T.C. Konsolosluk</strong>
-                <span className="text-[10px] text-slate-500">7/24 nöbetçi hatlar, polis, pasaport kaybı</span>
+                <strong className="block text-slate-900">İnteraktif Rota Simülatörü</strong>
+                <span className="text-[10px] text-slate-500">Duraklar arası canlı yol animasyonu & km</span>
               </div>
             </button>
+
+            <button
+              onClick={() => setIsSoundtrackOpen(true)}
+              className="w-full text-left p-2 rounded-xl text-xs hover:bg-slate-100 text-slate-800 flex items-center gap-2.5 transition"
+            >
+              <span className="text-base">🎵</span>
+              <div>
+                <strong className="block text-slate-900">Yolun Şarkıları & Ambiyans</strong>
+                <span className="text-[10px] text-slate-500">Sevdalinka, Akdeniz ezgileri, canlı yağmur</span>
+              </div>
+            </button>
+            </>
+            )}
           </div>
         </>
         )}

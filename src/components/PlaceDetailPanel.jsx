@@ -41,7 +41,9 @@ import {
 } from 'lucide-react';
 
 import { dishesOf } from '../data/placeInsights';
+import { dishKey } from '../services/tasted';
 import PhotoImg from './PhotoImg';
+import MuseumCard from './MuseumCard';
 import SuggestModal from './SuggestModal';
 import { getAccount, uploadPrivatePhoto, deletePrivatePhoto, isPrivatePhoto } from '../services/account';
 // Client-side image downscaler: converts 10 MB camera photos to ~100-150 KB JPEGs
@@ -111,9 +113,15 @@ export default function PlaceDetailPanel({
   onToggleTripPlan,
   onOpenCountryIntel,
   onOpenAccount,
-  cityDishes = []
+  cityDishes = [],
+  tasted = {},
+  onToggleTasted
 }) {
   const [suggestOpen, setSuggestOpen] = useState(false);
+  // This place's own dishes first, then the rest of the city's
+  const allDishes = place
+    ? [...new Map([...dishesOf(place), ...cityDishes].map((d) => [dishKey(d), d])).values()]
+    : [];
   const [noteText, setNoteText] = useState('');
   const [rating, setRating] = useState(5);
   const [visitedDate, setVisitedDate] = useState('');
@@ -713,6 +721,8 @@ export default function PlaceDetailPanel({
           </MobileSection>
         </div>
 
+        <MuseumCard placeId={place.id} />
+
         {/* 2.1 Aylık İklim Tablosu (Open-Meteo arşivi) */}
         <MobileSection
           key={`climate-${place.id}`}
@@ -737,15 +747,24 @@ export default function PlaceDetailPanel({
               i % 2 ? <strong key={i} className="text-orange-900">{part}</strong> : part
             )}
           </p>
-          {cityDishes.length > dishesOf(place).length && (
+          {allDishes.length > 0 && onToggleTasted && (
             <div className="mt-3">
-              <div className="text-[11px] font-bold text-orange-800 mb-1.5">🍽️ Bu şehrin meşhur lezzetleri</div>
+              <div className="text-[11px] font-bold text-orange-800 mb-1.5">🍽️ Meşhur lezzetler · tattıklarına dokun</div>
               <div className="flex flex-wrap gap-1.5">
-                {cityDishes.map((d) => (
-                  <span key={d} className="px-2 py-0.5 rounded-full bg-white border border-orange-200 text-[11px] text-orange-900">
-                    {d}
-                  </span>
-                ))}
+                {allDishes.map((d) => {
+                  const done = !!tasted[dishKey(d)];
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={done}
+                      onClick={() => onToggleTasted(d, place.city)}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] ${done ? 'bg-emerald-600 border-emerald-600 text-white font-bold' : 'bg-white border-orange-200 text-orange-900'}`}
+                    >
+                      {done ? '✓ ' : ''}{d}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

@@ -1,4 +1,8 @@
 import React, { useState } from 'react';
+import SharePlanBar from './SharePlanBar';
+import { THEMED_ROUTES } from '../data/themedRoutes';
+import { downloadTripPhotos } from '../services/offlineTrip';
+import { allPlans, openPlan, addPlan, removePlan, planTitle } from '../services/trips';
 import { routeKm, formatKm, ROAD_FACTOR, optimizeOrder, splitIntoDays } from '../services/geo';
 import {
   X,
@@ -95,6 +99,10 @@ export default function ItineraryModal({
   onSetTripPlanIds,
   tripMeta = { days: {}, name: '', startDate: '' },
   onSetTripMeta = () => {},
+  onSetTrip = () => {},
+  onOpenToday,
+  sharedStatus,
+  onOpenAccount,
   onOpenBudget,
   onOpenPacking
 }) {
@@ -104,6 +112,7 @@ export default function ItineraryModal({
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [planDays, setPlanDays] = useState('');
   const [planResult, setPlanResult] = useState('');
+  const [offlineStatus, setOfflineStatus] = useState('');
 
   // "3. Gün" -> "3. Gün · 14 Mar Cmt" when a start date is set
   const dayDateLabel = (dayNum) => {
@@ -153,9 +162,31 @@ export default function ItineraryModal({
       }
     });
 
-    if (matchedIds.length > 0) {
-      onSetTripPlanIds(matchedIds);
-      setDayAssignments(newAssignments);
+    if (matchedIds.length > 0) loadAsPlan(matchedIds, newAssignments, tpl.title.replace(/^\S+\s/, ''));
+  };
+
+  // A ready route never overwrites a plan you already made: it opens as its own trip
+  const loadAsPlan = (ids, days, name) => {
+    onSetTrip(addPlan(tripPlanIds, tripMeta, { ids, days, name }));
+    setPlanResult('');
+  };
+
+  const loadThemedRoute = (routeId) => {
+    const route = THEMED_ROUTES.find((r) => r.id === routeId);
+    if (!route) return;
+    const stops = route.ids.map((id) => places.find((p) => p.id === id)).filter((p) => p && p.coords);
+    const dayOf = splitIntoDays(stops, route.days);
+    const days = {};
+    stops.forEach((p, i) => { days[p.id] = dayOf[i]; });
+    loadAsPlan(stops.map((p) => p.id), days, route.title.replace(/^\S+\s/, ''));
+  };
+
+  const plans = allPlans(tripPlanIds, tripMeta);
+  const activeId = tripMeta.id || 'gezi-ilk';
+  const handleDeletePlan = () => {
+    const current = plans.find((p) => p.id === activeId);
+    if (window.confirm(`"${planTitle(current)}" gezisi silinsin mi? Bu geri alınamaz.`)) {
+      onSetTrip(removePlan(tripPlanIds, tripMeta, activeId));
     }
   };
 
@@ -177,6 +208,18 @@ export default function ItineraryModal({
         ? `Rota ~${formatKm(saved)} kısaldı ve ${Math.max(...dayOf)} güne bölündü.`
         : `Sıralama zaten en kısa haldeydi; ${Math.max(...dayOf)} güne bölündü.`
     );
+  };
+
+  const handleOfflineSave = async () => {
+    setOfflineStatus('Fotoğraflar indiriliyor…');
+    try {
+      const r = await downloadTripPhotos(tripPlaces, (done, total) => setOfflineStatus(`İndiriliyor… ${done}/${total}`));
+      setOfflineStatus(
+        `✓ ${r.total - r.failed}/${r.total} fotoğraf cihaza kaydedildi. Harita için: yola çıkmadan internet varken durakları haritada açıp yakınlaştır; baktığın bölgeler de saklanır.`
+      );
+    } catch (e) {
+      setOfflineStatus(e.message);
+    }
   };
 
   const handlePrint = () => {
@@ -209,23 +252,29 @@ export default function ItineraryModal({
 
   return (
     <div className="fixed inset-0 z-[600] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md animate-fadeIn print:p-0 print:bg-white print:static">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden print:max-h-none print:border-none print:shadow-none print:bg-white print:text-black">
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl overflow-x-hidden overflow-y-auto md:overflow-hidden [&>*]:shrink-0 print:max-h-none print:border-none print:shadow-none print:bg-white print:text-black">
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-slate-800 bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 flex items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl shadow-inner">
+            <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/40 items-center justify-center text-xl shadow-inner">
               📅
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <span>Gün Gün Seyahat Planlayıcısı & Gezi Rehberi</span>
+                <span className="sm:hidden">Gezi Planlayıcı</span>
+                <span className="hidden sm:inline">Gün Gün Seyahat Planlayıcısı & Gezi Rehberi</span>
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="hidden sm:block text-xs text-slate-400">
                 Rotandaki yerleri günlere ayır, tek tıkla Google Maps navigasyonuna aktar ve yazdır
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {tripPlaces.length > 0 && onOpenToday && (
+              <button onClick={onOpenToday} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-2 rounded-xl text-xs font-bold">
+                📍 Bugün
+              </button>
+            )}
             {tripPlaces.length > 0 && (
               <a
                 href={getGoogleMapsDirUrl(tripPlaces)}
@@ -240,7 +289,7 @@ export default function ItineraryModal({
             )}
             <button
               onClick={handlePrint}
-              className="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+              className="hidden sm:flex bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-3 py-2 rounded-xl text-xs font-semibold items-center gap-1.5 transition"
               title="Yazıcıya gönder veya PDF olarak kaydet"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -255,6 +304,57 @@ export default function ItineraryModal({
           </div>
         </div>
 
+        {/* Saved trips */}
+        <div className="px-4 sm:px-6 py-2.5 border-b border-slate-800 bg-slate-900 flex items-center gap-1.5 flex-wrap print:hidden">
+          <span className="text-xs font-semibold text-slate-300 mr-1">🧳 Gezilerim:</span>
+          {plans.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => { onSetTrip(openPlan(tripPlanIds, tripMeta, p.id)); setPlanResult(''); }}
+              aria-pressed={p.id === activeId}
+              className={`px-2.5 py-1 rounded-xl text-xs font-medium border transition ${
+                p.id === activeId
+                  ? 'bg-amber-500 border-amber-400 text-slate-950 font-bold'
+                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-amber-500/40'
+              }`}
+            >
+              {p.done ? '✓ ' : ''}{p.shared ? '👥 ' : ''}{planTitle(p)}
+            </button>
+          ))}
+          <button
+            onClick={() => { onSetTrip(addPlan(tripPlanIds, tripMeta)); setPlanResult(''); }}
+            className="px-2.5 py-1 rounded-xl text-xs font-semibold border border-dashed border-slate-600 text-emerald-300 hover:border-emerald-400"
+          >
+            + Yeni gezi
+          </button>
+          {(tripPlaces.length > 0 || plans.length > 1) && (
+            <span className="ml-auto flex items-center gap-3">
+              <button onClick={() => onSetTripMeta({ ...tripMeta, done: !tripMeta.done })} className="text-xs text-slate-300 hover:underline">
+                {tripMeta.done ? 'Arşivden çıkar' : 'Tamamlandı işaretle'}
+              </button>
+              <button onClick={handleDeletePlan} className="text-xs text-rose-400 hover:underline">
+                Geziyi sil
+              </button>
+            </span>
+          )}
+        </div>
+
+        <SharePlanBar
+          key={activeId}
+          plan={plans.find((p) => p.id === activeId)}
+          places={places}
+          status={sharedStatus}
+          onOpenAccount={onOpenAccount}
+          onShared={(shared) => onSetTripMeta({ ...tripMeta, shared })}
+          onStopped={() => onSetTripMeta({ ...tripMeta, shared: null })}
+          onJoined={({ share, data }) => {
+            const mine = plans.find((p) => p.shared?.id === share.id);
+            onSetTrip(mine
+              ? openPlan(tripPlanIds, tripMeta, mine.id)
+              : addPlan(tripPlanIds, tripMeta, { ...data, shared: share }));
+          }}
+        />
+
         {/* Premade Templates Bar */}
         <div className="bg-slate-950/90 px-6 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2 text-xs">
@@ -262,7 +362,7 @@ export default function ItineraryModal({
             <span className="font-semibold text-slate-300">Hazır Rota Şablonları:</span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
             {PREMADE_TRIP_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
@@ -273,6 +373,17 @@ export default function ItineraryModal({
                 {tpl.title}
               </button>
             ))}
+            <select
+              value=""
+              onChange={(e) => loadThemedRoute(e.target.value)}
+              aria-label="Temalı rota seç"
+              className="w-full sm:w-auto max-w-full min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1 text-xs text-amber-300 font-medium"
+            >
+              <option value="">Temalı rotalar…</option>
+              {THEMED_ROUTES.map((r) => (
+                <option key={r.id} value={r.id}>{r.title} ({r.ids.length} durak)</option>
+              ))}
+            </select>
             {tripPlaces.length > 0 && (
               <button
                 onClick={() => onSetTripPlanIds([])}
@@ -295,7 +406,7 @@ export default function ItineraryModal({
         </div>
 
         {/* Trip name, start date, distance and linked tools */}
-        {tripPlaces.length > 0 && (
+        {(tripPlaces.length > 0 || plans.length > 1) && (
           <div className="px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/80 flex flex-wrap items-end gap-3 print:hidden">
             <label className="flex flex-col gap-1 text-[11px] text-slate-400 min-w-[160px] flex-1">
               Gezi adı
@@ -342,6 +453,14 @@ export default function ItineraryModal({
                 ✨ Yakınlığa göre sırala ve günlere böl
               </button>
             </div>
+            <button
+              onClick={handleOfflineSave}
+              disabled={tripPlaces.length === 0 || offlineStatus.includes('…')}
+              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-amber-300 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold"
+            >
+              ⬇️ Çevrimdışı için indir
+            </button>
+            {offlineStatus && <p className="basis-full text-[11px] text-slate-300" role="status">{offlineStatus}</p>}
             {planResult && <p className="basis-full text-[11px] text-emerald-300">✓ {planResult}</p>}
             {onOpenBudget && (
               <button
@@ -363,7 +482,7 @@ export default function ItineraryModal({
         )}
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 print:overflow-visible print:p-0">
+        <div className="md:flex-1 md:!shrink md:min-h-0 md:overflow-y-auto p-4 sm:p-6 space-y-6 print:overflow-visible print:p-0">
           {tripPlaces.length === 0 ? (
             <div className="text-center py-16 px-4 text-slate-400 space-y-4">
               <Route className="w-12 h-12 mx-auto text-slate-600" />

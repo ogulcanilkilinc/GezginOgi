@@ -2,12 +2,15 @@
 // Service Worker for GezginOgi - Robust Offline PWA Support
 // Automatically precaches all compiled JS chunks, CSS, fonts, and data for seamless offline usage.
 
-const CACHE_NAME = 'gezginogi-build-mwsawklj';
+const CACHE_NAME = 'gezginogi-build-mxyxvhd5';
 
 // Map tiles the user has looked at are kept in their own cache, which survives new builds,
 // so recently viewed areas still show a map offline
 const TILE_CACHE = 'gezginogi-tiles-v1';
-const TILE_LIMIT = 600;
+const TILE_LIMIT = 1500;
+
+// Photos saved with "geziyi indir" also survive new builds
+const TRIP_CACHE = 'gezginogi-trip-v1';
 
 // Precache list - dynamically populated with all build chunks by inject-sw-assets.mjs
 const PRECACHE_URLS = [
@@ -16,30 +19,32 @@ const PRECACHE_URLS = [
   "./logo-mark.png",
   "./manifest.json",
   "./data/places.json",
-  "./assets/AccountModal-BrRGigq2.js",
-  "./assets/BorderCrossingsModal-DMpqkMU0.js",
-  "./assets/CloudSyncModal-CGaz8-uT.js",
+  "./assets/AccountModal-MVwdEHem.js",
+  "./assets/BorderCrossingsModal-q-JofhCD.js",
+  "./assets/CloudSyncModal-DyrCqv4o.js",
   "./assets/cloudSyncService-DspjhO7I.js",
-  "./assets/CountryIntelModal-CRyD4kL8.js",
-  "./assets/CurrencyBudgetModal-C97jrfpU.js",
-  "./assets/EmergencyConsulateModal-Buo_3dAk.js",
+  "./assets/CountryIntelModal-DOIXPCrh.js",
+  "./assets/CurrencyBudgetModal-DuaJk1vW.js",
+  "./assets/EmergencyConsulateModal-nOWv26Ud.js",
   "./assets/icons-vendor-DDNTjB3_.js",
-  "./assets/index-BLydlitZ.css",
-  "./assets/index-DqnUMIsD.js",
-  "./assets/ItineraryModal-BabN7EMf.js",
+  "./assets/index-BSsa3dvu.js",
+  "./assets/index-LTtEN6nL.css",
+  "./assets/ItineraryModal-Bvn_UGY9.js",
   "./assets/leaflet-vendor-CcXJxNtP.css",
   "./assets/leaflet-vendor-Cm6fLGRE.js",
-  "./assets/NearbyRadarModal-nBRd2srb.js",
-  "./assets/PackingChecklistModal-AZXNNp3E.js",
-  "./assets/PassportModal-DlZeCjYR.js",
+  "./assets/NearbyRadarModal-CRE3KaNx.js",
+  "./assets/PackingChecklistModal-BeCZnbcn.js",
+  "./assets/PassportModal-BAyBicn7.js",
   "./assets/photoStore-Cy4nVGNv.js",
-  "./assets/PlaceFormModal-OSxDnliu.js",
+  "./assets/PlaceFormModal-SZ4pz1vU.js",
   "./assets/rolldown-runtime-XKyaHtl9.js",
-  "./assets/RouteSimulatorModal-D1-Q5Z5-.js",
-  "./assets/ScratchMapModal-BIqCm_tp.js",
-  "./assets/SearchableLocationModal-CTkD3mAG.js",
-  "./assets/SeasonalCalendarModal-CBgVoV2A.js",
-  "./assets/TravelSoundtrackModal-DpbxQQqV.js"
+  "./assets/RouteSimulatorModal-DFWQXSm_.js",
+  "./assets/ScratchMapModal-Bbzwq443.js",
+  "./assets/SearchableLocationModal-C4lIOF6y.js",
+  "./assets/SeasonalCalendarModal-DhcXVQOZ.js",
+  "./assets/TodayModal-BOJRNTZS.js",
+  "./assets/TravelSoundtrackModal-BH5iSoy2.js",
+  "./assets/YearCardModal-CbYOlbXS.js"
 ];
 
 self.addEventListener('install', (event) => {
@@ -63,7 +68,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name !== CACHE_NAME && name !== TILE_CACHE)
+          .filter((name) => name !== CACHE_NAME && name !== TILE_CACHE && name !== TRIP_CACHE)
           .map((name) => caches.delete(name))
       );
     }).then(() => self.clients.claim())
@@ -117,6 +122,14 @@ self.addEventListener('fetch', (event) => {
           return Response.error();
         }
       })
+    );
+    return;
+  }
+
+  // 0c. Photos saved for a trip come from that cache; anything else falls through to the rules below
+  if (req.destination === 'image' && url.hostname.endsWith('.wikimedia.org')) {
+    event.respondWith(
+      caches.open(TRIP_CACHE).then(async (cache) => (await cache.match(req.url)) || fetch(req))
     );
     return;
   }
