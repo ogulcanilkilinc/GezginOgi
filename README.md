@@ -11,8 +11,8 @@
 
 ### 1. 🗺️ Harita & Keşif Deneyimi
 - **Çoklu Harita Katmanları:** Detaylı Türkçe sokak haritası, Google Uydu/Hibrit arazi modu ve OpenStreetMap.
-- **1.211 Doğrulanmış Mekan:** Ankara (90+), Türkiye geneli ve Dünya genelinde tüm mükerrer kayıtlar taranıp temizlenmiş, yüksek kaliteli küratörlü arşiv.
-- **Yüksek Çözünürlüklü Wikimedia Fotoğrafları:** 960px optimize edilmiş lisanslı görseller, yazar ve telif bilgileri (`photos.json`).
+- **1.211 Doğrulanmış Mekan:** Ankara (90+), Türkiye geneli ve Dünya genelinde elle derlenmiş arşiv.
+- **Yüksek Çözünürlüklü Wikimedia Fotoğrafları:** 960px optimize edilmiş lisanslı görseller, yazar ve lisans bilgileri mekan kartında gösterilir.
 - **Ankara Ulaşım Bilgisi:** Her mekan için Ankara çıkışlı araç sürüş süresi (ör. "51 dk araçla", "2 sa 15 dk araçla"), YHT hızlı tren süreleri ve gerçekçi aktarmalı uçuş süreleri.
 
 ### 2. 🛂 Vize & Güvenlik Bilgisi (Kasım 2026 Güncel)
@@ -21,7 +21,7 @@
 - **"Sadece Vizesiz" & "Hafta Sonu Kaçamağı" Filtreleri:** Tek tıkla Türkiye + vizesiz yerleri veya Ankara'dan < 4.5 saat mesafedeki rotaları süzme.
 
 ### 3. 📱 Çevrimdışı (Offline PWA) & Service Worker
-- İnternet bağlantısı kesildiğinde bile tüm arayüz, harita stilleri, mekan bilgileri ve kişisel notlar yerel önbellekten (Service Worker) kesintisiz çalışır.
+- İnternet bağlantısı kesildiğinde bile tüm arayüz, harita stilleri, mekan bilgileri ve kişisel notlar (harita karoları yalnızca daha önce bakılan yerler için) yerel önbellekten (Service Worker) kesintisiz çalışır.
 - Dinamik `CACHE_NAME` derleme numarası sayesinde eski JavaScript ve CSS paketleri yeni sürümlerde otomatik olarak silinir.
 - Yeni sürüm yayına girdiğinde ekranda beliren bildirimle tek tıkla canlı güncelleme imkanı.
 
@@ -43,8 +43,8 @@
 
 ## 🏗️ Mimari & Teknoloji Yığını
 
-- **Frontend:** React 18, Vite 5, Tailwind CSS 3
-- **Harita Kütüphanesi:** Leaflet 1.9, React-Leaflet
+- **Frontend:** React 18, Vite 8, Tailwind CSS 3
+- **Harita Kütüphanesi:** Leaflet 1.9, leaflet.markercluster
 - **İkonlar & Animasyonlar:** Lucide React, Canvas Confetti
 - **Veri Saklama:** `public/data/places.json`, `public/data/photos.json`, LocalStorage (Granular delta overrides)
 - **Backend / Bulut (Opsiyonel):** Supabase REST API (PostgreSQL + RLS + Supabase Storage)
@@ -58,7 +58,7 @@ Projeyi başka bir bilgisayara veya klasöre aktardığınızda çalıştırmak 
 
 ```bash
 # 1. Proje dizinine girin
-cd gezi-haritam
+cd GezginOgi
 
 # 2. Bağımlılıkları yükleyin
 npm install
@@ -78,12 +78,12 @@ npm run preview
 ## 📁 Proje Dosya Yapısı
 
 ```
-gezi-haritam/
+GezginOgi/
 ├── public/
 │   ├── data/
 │   │   ├── places.json          # 1.211 mekan verisi (koordinat, blog, kategori, vize, mesafe)
 │   │   └── photos.json          # Lisanslı görsel meta verileri (yazar, telif, kaynak URL)
-│   ├── favicon.svg              # Pusula logolu vektörel favicon
+│   ├── favicon-32.png           # Uygulama simgeleri
 │   ├── manifest.json            # PWA ana ekrana ekleme manifestosu
 │   └── sw.js                    # Offline Service Worker (precache ve dinamik önbellekleme)
 ├── src/

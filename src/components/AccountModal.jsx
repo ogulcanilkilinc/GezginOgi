@@ -25,6 +25,9 @@ function SuggestionSummary({ s }) {
   return <span>Düzeltme ({s.place_id}): {fields.join(', ')}</span>;
 }
 
+// Google sağlayıcısı Supabase'de açılınca true yap (kapalıyken düğme hata sayfasına gider)
+const GOOGLE_LOGIN = false;
+
 export default function AccountModal({ isOpen, onClose, places, onUpdatePlaces, syncStatus, syncMessage }) {
   const account = getAccount();
   const [email, setEmail] = useState('');
@@ -182,15 +185,19 @@ export default function AccountModal({ isOpen, onClose, places, onUpdatePlaces, 
                   <p className="text-[11px] text-slate-500">Parola yok: e-postandaki bağlantıya tıklayınca giriş yaparsın. Hesabın yoksa otomatik açılır.</p>
                 </form>
               )}
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <span className="flex-1 border-t border-slate-800" /> veya <span className="flex-1 border-t border-slate-800" />
-              </div>
-              <button
-                onClick={startGoogleLogin}
-                className="w-full bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl py-2.5 text-sm flex items-center justify-center gap-2"
-              >
-                <span className="font-bold">G</span> Google ile devam et
-              </button>
+              {GOOGLE_LOGIN && (
+                <>
+                  <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                    <span className="flex-1 border-t border-slate-800" /> veya <span className="flex-1 border-t border-slate-800" />
+                  </div>
+                  <button
+                    onClick={startGoogleLogin}
+                    className="w-full bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl py-2.5 text-sm flex items-center justify-center gap-2"
+                  >
+                    <span className="font-bold">G</span> Google ile devam et
+                  </button>
+                </>
+              )}
             </>
           ) : (
             <>

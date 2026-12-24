@@ -809,7 +809,7 @@ Geri yüklenince bu yerlerdeki notların, fotoğrafların ve işaretlerin yedekt
   const handleResetDemo = () => {
     if (
       window.confirm(
-        'Varsayılan başlangıç rehber verilerine dönmek istediğine emin misin? (Tüm yerler gitmedim olarak sıfırlanacaktır)'
+        'Rehberi ilk hâline döndürmek istediğine emin misin? Gittiklerin, notların, puanların, favorilerin ve eklediğin fotoğraflar silinecek; giriş yaptıysan hesabından da silinebilir. Önce yedek almanı öneririz.'
       )
     ) {
       localStorage.removeItem(USER_OVERRIDES_KEY);

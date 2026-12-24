@@ -78,52 +78,7 @@ export function saveAuthSession(session) {
 }
 
 /**
- * Supabase Auth: Sign in with Email and Password
- */
-export async function signInWithEmail(supabaseUrl, supabaseKey, email, password) {
-  const baseUrl = supabaseUrl.replace(/\/$/, '');
-  const res = await fetch(`${baseUrl}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: {
-      'apikey': supabaseKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ email, password })
-  });
-
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error_description || data.msg || data.message || 'Giriş başarısız.');
-  }
-
-  saveAuthSession(data);
-  return data;
-}
-
-/**
- * Supabase Auth: Send Magic Link / OTP to email
- */
-export async function sendMagicLink(supabaseUrl, supabaseKey, email) {
-  const baseUrl = supabaseUrl.replace(/\/$/, '');
-  const res = await fetch(`${baseUrl}/auth/v1/otp`, {
-    method: 'POST',
-    headers: {
-      'apikey': supabaseKey,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ email })
-  });
-
-  if (!res.ok) {
-    const data = await res.json();
-    throw new Error(data.error_description || data.msg || data.message || 'Sihirli bağlantı gönderilemedi.');
-  }
-
-  return true;
-}
-
-/**
- * Build request headers with session token or private pass
+ * Build request headers with the session token
  */
 function buildHeaders(config) {
   const token = getAuthSession()?.access_token || config.supabaseKey;
